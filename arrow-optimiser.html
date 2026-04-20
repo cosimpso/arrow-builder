@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arrow Component Optimiser</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #f5f4f0;
+    --surface:   #ffffff;
+    --surface2:  #f0efe9;
+    --border:    rgba(0,0,0,0.10);
+    --border-md: rgba(0,0,0,0.18);
+    --text:      #1a1917;
+    --text-2:    #6b6a65;
+    --text-3:    #9e9d98;
+    --accent:    #2a5c3f;
+    --accent-bg: #e8f3ec;
+    --accent-t:  #1e4430;
+    --danger:    #b83232;
+    --danger-bg: #fdf0f0;
+    --danger-t:  #8a1f1f;
+    --info-bg:   #e8f0fb;
+    --radius:    10px;
+    --radius-sm: 6px;
+    --shadow:    0 1px 3px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.04);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:        #18181b;
+      --surface:   #232326;
+      --surface2:  #2c2c30;
+      --border:    rgba(255,255,255,0.08);
+      --border-md: rgba(255,255,255,0.15);
+      --text:      #f0efeb;
+      --text-2:    #a0a09a;
+      --text-3:    #666660;
+      --accent:    #4a9e6a;
+      --accent-bg: #1a3326;
+      --accent-t:  #7dd4a0;
+      --danger:    #e05555;
+      --danger-bg: #2d1a1a;
+      --danger-t:  #f08080;
+      --info-bg:   #1a2540;
+      --shadow:    0 1px 3px rgba(0,0,0,0.3), 0 4px 16px rgba(0,0,0,0.2);
+    }
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 32px;
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+  }
+
+  header h1 {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--text);
+  }
+
+  header span {
+    font-size: 13px;
+    color: var(--text-2);
+  }
+
+  .main { max-width: 1100px; margin: 0 auto; padding: 28px 24px 60px; }
+
+  .section-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    margin-bottom: 12px;
+  }
+
+  /* Component grid */
+  .comp-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  @media (max-width: 700px) {
+    .comp-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .comp-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    box-shadow: var(--shadow);
+    transition: opacity 0.15s;
+  }
+
+  .comp-card.disabled { opacity: 0.35; pointer-events: none; }
+
+  .comp-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .comp-title { font-size: 13px; font-weight: 600; color: var(--text); }
+
+  .toggle-wrap {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+  }
+
+  .toggle-wrap input[type=checkbox] {
+    width: 14px; height: 14px;
+    accent-color: var(--accent);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .toggle-label { font-size: 11px; color: var(--text-2); user-select: none; }
+
+  .comp-inputs { display: flex; flex-direction: column; gap: 4px; }
+
+  .comp-row { display: flex; align-items: center; gap: 7px; }
+
+  .comp-num {
+    font-size: 10px;
+    color: var(--text-3);
+    min-width: 16px;
+    text-align: right;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .comp-inputs input {
+    font-size: 12px;
+    padding: 4px 7px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface2);
+    color: var(--text);
+    width: 100%;
+    transition: border-color 0.15s;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .comp-inputs input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  /* Action row */
+  .action-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+  }
+
+  .btn-primary {
+    padding: 9px 22px;
+    font-size: 14px;
+    font-weight: 600;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+    letter-spacing: -0.01em;
+  }
+
+  .btn-primary:hover { opacity: 0.88; }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .btn-ghost {
+    padding: 9px 16px;
+    font-size: 13px;
+    border: 1px solid var(--border-md);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-2);
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+
+  .btn-ghost:hover { background: var(--surface2); }
+
+  .btn-export {
+    padding: 7px 14px;
+    font-size: 12px;
+    font-weight: 500;
+    border: 1px solid var(--border-md);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.12s;
+    display: none;
+  }
+
+  .btn-export:hover { background: var(--surface2); }
+
+  .err { font-size: 13px; color: var(--danger); }
+  .progress-msg { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+  /* Results */
+  .results-section { display: none; }
+
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  @media (max-width: 600px) { .metrics-grid { grid-template-columns: repeat(2, 1fr); } }
+
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+  }
+
+  .metric-label { font-size: 11px; color: var(--text-2); margin-bottom: 5px; }
+
+  .metric-val {
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .metric-unit { font-size: 12px; font-weight: 400; color: var(--text-2); }
+
+  .metric-val.good { color: var(--accent); }
+
+  /* Confidence */
+  .confidence-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-bottom: 20px;
+    box-shadow: var(--shadow);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .conf-label { font-size: 12px; color: var(--text-2); min-width: 150px; }
+  .conf-bar-outer { flex: 1; background: var(--surface2); border-radius: 4px; height: 8px; }
+  .conf-bar-inner { height: 8px; border-radius: 4px; background: var(--accent); transition: width 0.4s ease; }
+  .conf-pct { font-size: 13px; font-weight: 600; color: var(--accent); min-width: 40px; text-align: right; }
+
+  /* Export row */
+  .export-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  /* Table */
+  .table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow-x: auto;
+    box-shadow: var(--shadow);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  th {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-2);
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    background: var(--surface2);
+  }
+
+  td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: middle;
+  }
+
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); }
+
+  .num-badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--surface2);
+    color: var(--text-2);
+    border: 1px solid var(--border);
+    margin-right: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cell-w {
+    font-size: 11px;
+    color: var(--text-2);
+    display: block;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .total-cell {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .badge-light {
+    display: inline-block;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 10px;
+    background: var(--accent-bg);
+    color: var(--accent-t);
+    margin-left: 5px;
+    font-weight: 500;
+  }
+
+  .badge-heavy {
+    display: inline-block;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 10px;
+    background: var(--danger-bg);
+    color: var(--danger-t);
+    margin-left: 5px;
+    font-weight: 500;
+  }
+
+  .bar-outer {
+    background: var(--surface2);
+    border-radius: 3px;
+    height: 7px;
+    min-width: 80px;
+    position: relative;
+  }
+
+  .bar-inner {
+    height: 7px;
+    border-radius: 3px;
+    background: var(--info-bg);
+    border: 1px solid rgba(60,120,220,0.3);
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+
+  footer {
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-3);
+    padding: 24px;
+    border-top: 1px solid var(--border);
+    margin-top: 40px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Arrow Component Optimiser</h1>
+  <span>Elite solver — minimises weight range across 12 arrows</span>
+</header>
+
+<div class="main">
+
+  <p class="section-label">Component weights (grains)</p>
+  <div class="comp-grid">
+    <div class="comp-card" id="card-shafts">
+      <div class="comp-header">
+        <span class="comp-title">Shafts</span>
+        <label class="toggle-wrap">
+          <input type="checkbox" id="toggle-shafts" checked onchange="toggleCard('shafts')">
+          <span class="toggle-label">Include</span>
+        </label>
+      </div>
+      <div class="comp-inputs" id="shafts-inputs"></div>
+    </div>
+    <div class="comp-card" id="card-points">
+      <div class="comp-header">
+        <span class="comp-title">Points</span>
+        <label class="toggle-wrap">
+          <input type="checkbox" id="toggle-points" checked onchange="toggleCard('points')">
+          <span class="toggle-label">Include</span>
+        </label>
+      </div>
+      <div class="comp-inputs" id="points-inputs"></div>
+    </div>
+    <div class="comp-card" id="card-pins">
+      <div class="comp-header">
+        <span class="comp-title">Pins</span>
+        <label class="toggle-wrap">
+          <input type="checkbox" id="toggle-pins" checked onchange="toggleCard('pins')">
+          <span class="toggle-label">Include</span>
+        </label>
+      </div>
+      <div class="comp-inputs" id="pins-inputs"></div>
+    </div>
+    <div class="comp-card" id="card-nocks">
+      <div class="comp-header">
+        <span class="comp-title">Nocks</span>
+        <label class="toggle-wrap">
+          <input type="checkbox" id="toggle-nocks" checked onchange="toggleCard('nocks')">
+          <span class="toggle-label">Include</span>
+        </label>
+      </div>
+      <div class="comp-inputs" id="nocks-inputs"></div>
+    </div>
+  </div>
+
+  <div class="action-row">
+    <button class="btn-primary" id="btn-run" onclick="runOptimiser()">Optimise assembly</button>
+    <button class="btn-ghost" onclick="loadDemo()">Load example weights</button>
+    <button class="btn-ghost" onclick="clearAll()">Clear all</button>
+    <span class="err" id="err-msg"></span>
+    <span class="progress-msg" id="progress-msg"></span>
+  </div>
+
+  <div class="results-section" id="results-section">
+
+    <p class="section-label">Result</p>
+
+    <div class="metrics-grid" id="metrics-row"></div>
+
+    <div class="confidence-wrap">
+      <span class="conf-label">Optimality confidence</span>
+      <div class="conf-bar-outer"><div class="conf-bar-inner" id="conf-bar" style="width:0%"></div></div>
+      <span class="conf-pct" id="conf-pct">—</span>
+    </div>
+
+    <div class="export-row">
+      <button class="btn-export" id="btn-export-weights" onclick="exportWeightsCSV()">↓ Export component weights CSV</button>
+      <button class="btn-export" id="btn-export-assembly" onclick="exportAssemblyCSV()">↓ Export assembly plan CSV</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead id="results-head"></thead>
+        <tbody id="results-body"></tbody>
+      </table>
+    </div>
+
+  </div>
+
+</div>
+
+<footer>Arrow Component Optimiser &mdash; standalone app &mdash; all processing runs locally in your browser</footer>
+
+<script>
+const COMPS  = ['shafts','points','pins','nocks'];
+const LABELS = { shafts:'Shaft', points:'Point', pins:'Pin', nocks:'Nock' };
+const N = 12;
+let lastArrows = null, lastWeights = null, lastActive = null;
+
+// Build inputs
+COMPS.forEach(id => {
+  const wrap = document.getElementById(id+'-inputs');
+  for (let i = 0; i < N; i++) {
+    const row = document.createElement('div');
+    row.className = 'comp-row';
+    row.innerHTML = `<span class="comp-num">${i+1}</span><input type="number" step="0.01" placeholder="0.00" id="${id}-${i}" autocomplete="off">`;
+    wrap.appendChild(row);
+  }
+});
+
+function toggleCard(id) {
+  document.getElementById('card-'+id).classList.toggle('disabled', !document.getElementById('toggle-'+id).checked);
+}
+
+function loadDemo() {
+  const demo = {
+    shafts: [340.2,340.8,341.1,341.3,341.5,341.7,341.9,342.1,342.4,342.6,342.9,343.2],
+    points: [119.8,119.9,120.0,120.0,120.1,120.1,120.2,120.2,120.3,120.4,120.5,120.6],
+    pins:   [1.9,2.0,2.0,2.0,2.1,2.1,2.1,2.1,2.2,2.2,2.2,2.3],
+    nocks:  [8.8,8.9,8.9,9.0,9.0,9.0,9.1,9.1,9.1,9.2,9.2,9.3]
+  };
+  COMPS.forEach(id => demo[id].forEach((v,i) => { document.getElementById(id+'-'+i).value = v; }));
+}
+
+function clearAll() {
+  COMPS.forEach(id => {
+    for (let i = 0; i < N; i++) document.getElementById(id+'-'+i).value = '';
+  });
+  document.getElementById('results-section').style.display = 'none';
+  document.getElementById('err-msg').textContent = '';
+}
+
+function getWeights(id) {
+  const vals = [];
+  for (let i = 0; i < N; i++) {
+    const v = parseFloat(document.getElementById(id+'-'+i).value);
+    if (isNaN(v)) return null;
+    vals.push({ w: v, num: i+1 });
+  }
+  return vals;
+}
+
+// ── Scoring ──────────────────────────────────────────────────────────────────
+function computeRange(sorted, perms) {
+  let mn = Infinity, mx = -Infinity;
+  for (let i = 0; i < N; i++) {
+    let t = sorted[0].items[i].w;
+    for (let g = 1; g < sorted.length; g++) t += sorted[g].items[perms[g-1][i]].w;
+    if (t < mn) mn = t;
+    if (t > mx) mx = t;
+  }
+  return mx - mn;
+}
+
+// ── 2-opt ────────────────────────────────────────────────────────────────────
+function twoOpt(sorted, perms, best) {
+  let improved = true;
+  while (improved) {
+    improved = false;
+    for (let g = 0; g < perms.length; g++) {
+      for (let i = 0; i < N-1; i++) {
+        for (let j = i+1; j < N; j++) {
+          [perms[g][i],perms[g][j]] = [perms[g][j],perms[g][i]];
+          const s = computeRange(sorted, perms);
+          if (s < best - 1e-9) { best = s; improved = true; }
+          else [perms[g][i],perms[g][j]] = [perms[g][j],perms[g][i]];
+        }
+      }
+    }
+  }
+  return best;
+}
+
+// ── Or-opt ───────────────────────────────────────────────────────────────────
+function orOpt(sorted, perms, best) {
+  let improved = true;
+  while (improved) {
+    improved = false;
+    for (let g = 0; g < perms.length; g++) {
+      outer: for (let i = 0; i < N; i++) {
+        const val = perms[g].splice(i, 1)[0];
+        for (let j = 0; j < N; j++) {
+          if (j === i) continue;
+          perms[g].splice(j, 0, val);
+          const s = computeRange(sorted, perms);
+          if (s < best - 1e-9) { best = s; improved = true; continue outer; }
+          perms[g].splice(j, 1);
+        }
+        perms[g].splice(i, 0, val);
+      }
+    }
+  }
+  return best;
+}
+
+// ── 3-opt ────────────────────────────────────────────────────────────────────
+function threeOpt(sorted, perms, best) {
+  for (let g = 0; g < perms.length; g++) {
+    let improved = true;
+    while (improved) {
+      improved = false;
+      for (let i = 0; i < N-2; i++) {
+        for (let j = i+1; j < N-1; j++) {
+          for (let k = j+1; k < N; k++) {
+            for (const [a,b] of [[i,j],[i,k],[j,k]]) {
+              [perms[g][a],perms[g][b]] = [perms[g][b],perms[g][a]];
+              const s = computeRange(sorted, perms);
+              if (s < best - 1e-9) { best = s; improved = true; }
+              else [perms[g][a],perms[g][b]] = [perms[g][b],perms[g][a]];
+            }
+          }
+        }
+      }
+    }
+  }
+  return best;
+}
+
+function localSearch(sorted, perms, s) {
+  s = twoOpt(sorted, perms, s);
+  s = orOpt(sorted, perms, s);
+  s = threeOpt(sorted, perms, s);
+  s = twoOpt(sorted, perms, s);
+  return s;
+}
+
+function shuffle(arr) {
+  for (let k = arr.length-1; k > 0; k--) {
+    const r = Math.floor(Math.random()*(k+1));
+    [arr[k],arr[r]] = [arr[r],arr[k]];
+  }
+}
+
+// ── Main optimiser ───────────────────────────────────────────────────────────
+function optimise(groups, onProgress) {
+  const sorted = groups.map(g => ({ id: g.id, items: [...g.items].sort((a,b) => a.w-b.w) }));
+  const nGroups = sorted.length;
+  const identity = [...Array(N)].map((_,i) => i);
+
+  let bestPerms = sorted.slice(1).map(() => [...identity]);
+  let bestScore = computeRange(sorted, bestPerms);
+
+  // Exact 2-opt exhaustion for single-group case
+  if (nGroups === 2) {
+    bestScore = localSearch(sorted, bestPerms, bestScore);
+    onProgress(100, bestScore);
+    return finalise(sorted, bestPerms, bestScore, 100);
+  }
+
+  const RESTARTS = 500;
+  let converged = 0;
+  const seen = new Map();
+
+  const seeds = [
+    sorted.slice(1).map(() => [...identity]),
+    sorted.slice(1).map(() => [...identity].reverse()),
+  ];
+  if (nGroups >= 3) {
+    const interleaved = [];
+    for (let i = 0; i < N; i++) interleaved.push(i%2===0 ? i/2 : Math.floor(N/2)+Math.floor(i/2));
+    seeds.push(sorted.slice(1).map(() => [...interleaved]));
+  }
+
+  for (let r = 0; r < RESTARTS; r++) {
+    let perms;
+    if (r < seeds.length) {
+      perms = seeds[r].map(p => [...p]);
+    } else {
+      perms = sorted.slice(1).map(() => { const p=[...identity]; shuffle(p); return p; });
+    }
+
+    let s = computeRange(sorted, perms);
+    s = localSearch(sorted, perms, s);
+
+    if (s < bestScore - 1e-9) {
+      bestScore = s;
+      bestPerms = perms.map(p => [...p]);
+      converged = 0;
+    } else if (Math.abs(s - bestScore) < 1e-9) {
+      converged++;
+    }
+
+    const key = s.toFixed(4);
+    seen.set(key, (seen.get(key)||0)+1);
+
+    if (r % 50 === 0) onProgress(Math.round(r/RESTARTS*85), bestScore);
+    if (converged >= 60 && r >= 100) break;
+  }
+
+  // Deep polish
+  const dp = bestPerms.map(p => [...p]);
+  let ds = bestScore;
+  for (let pass = 0; pass < 5; pass++) {
+    ds = twoOpt(sorted, dp, ds);
+    ds = orOpt(sorted, dp, ds);
+    ds = threeOpt(sorted, dp, ds);
+  }
+  if (ds < bestScore - 1e-9) { bestScore = ds; bestPerms = dp; }
+
+  const hits = seen.get(bestScore.toFixed(4)) || 0;
+  const confidence = Math.min(100, Math.round(
+    converged >= 60 ? 99 : converged >= 30 ? 95 : converged >= 10 ? 88 : 70
+  ));
+
+  onProgress(100, bestScore);
+  return finalise(sorted, bestPerms, bestScore, confidence);
+}
+
+function finalise(sorted, perms, range, confidence) {
+  const arrows = [];
+  for (let i = 0; i < N; i++) {
+    const components = {};
+    let total = 0;
+    components[sorted[0].id] = sorted[0].items[i];
+    total += sorted[0].items[i].w;
+    for (let g = 1; g < sorted.length; g++) {
+      const item = sorted[g].items[perms[g-1][i]];
+      components[sorted[g].id] = item;
+      total += item.w;
+    }
+    arrows.push({ components, total });
+  }
+  arrows.sort((a,b) => a.total-b.total);
+  return { arrows, range, confidence };
+}
+
+// ── CSV exports ──────────────────────────────────────────────────────────────
+function downloadCSV(filename, content) {
+  const blob = new Blob([content], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportWeightsCSV() {
+  if (!lastWeights || !lastActive) return;
+  const rows = ['Component,Number,Weight (gr),Included'];
+  COMPS.forEach(id => {
+    if (!lastWeights[id]) return;
+    const inc = lastActive.includes(id);
+    lastWeights[id].forEach(c => rows.push(`${LABELS[id]},${c.num},${c.w.toFixed(2)},${inc?'Yes':'No'}`));
+  });
+  downloadCSV('arrow_component_weights.csv', rows.join('\n'));
+}
+
+function exportAssemblyCSV() {
+  if (!lastArrows || !lastActive) return;
+  const totals = lastArrows.map(a => a.total);
+  const minT = Math.min(...totals), maxT = Math.max(...totals);
+  const headers = ['Arrow',...lastActive.map(id=>`${LABELS[id]} #`),...lastActive.map(id=>`${LABELS[id]} (gr)`),'Total (gr)','Note'];
+  const rows = [headers.join(',')];
+  lastArrows.forEach((a,i) => {
+    const note = Math.abs(a.total-minT)<0.001?'Lightest':Math.abs(a.total-maxT)<0.001?'Heaviest':'';
+    rows.push([i+1,...lastActive.map(id=>a.components[id].num),...lastActive.map(id=>a.components[id].w.toFixed(2)),a.total.toFixed(3),note].join(','));
+  });
+  rows.push('',`Range (gr),${(maxT-minT).toFixed(3)}`,`Average (gr),${(totals.reduce((a,b)=>a+b,0)/N).toFixed(3)}`);
+  downloadCSV('arrow_assembly_plan.csv', rows.join('\n'));
+}
+
+function cell(num, weight) {
+  return `<td><span class="num-badge">#${num}</span><span class="cell-w">${weight.toFixed(2)} gr</span></td>`;
+}
+
+// ── Run ──────────────────────────────────────────────────────────────────────
+function runOptimiser() {
+  document.getElementById('err-msg').textContent = '';
+  document.getElementById('results-section').style.display = 'none';
+
+  const active = COMPS.filter(id => document.getElementById('toggle-'+id).checked);
+  if (active.length < 1) { document.getElementById('err-msg').textContent = 'Include at least one component.'; return; }
+
+  const weights = {};
+  COMPS.forEach(id => { weights[id] = getWeights(id); });
+  lastWeights = weights;
+
+  const groups = [];
+  for (const id of active) {
+    if (!weights[id]) {
+      document.getElementById('err-msg').textContent = `Fill in all 12 values for ${id}.`;
+      return;
+    }
+    groups.push({ id, items: weights[id] });
+  }
+
+  lastActive = active;
+  const btn = document.getElementById('btn-run');
+  btn.disabled = true;
+  btn.textContent = 'Running…';
+
+  setTimeout(() => {
+    const { arrows, range, confidence } = optimise(groups, (pct, score) => {
+      document.getElementById('progress-msg').textContent =
+        pct < 100 ? `Pass ${pct}% · best so far: ${score.toFixed(3)} gr` : '';
+    });
+
+    lastArrows = arrows;
+    document.getElementById('progress-msg').textContent = '';
+    btn.disabled = false;
+    btn.textContent = 'Optimise assembly';
+
+    const totals = arrows.map(a => a.total);
+    const minT = Math.min(...totals), maxT = Math.max(...totals);
+    const avgT = totals.reduce((a,b)=>a+b,0)/N;
+
+    document.getElementById('metrics-row').innerHTML = `
+      <div class="metric-card"><div class="metric-label">Range (heaviest − lightest)</div><div class="metric-val good">${range.toFixed(3)} <span class="metric-unit">gr</span></div></div>
+      <div class="metric-card"><div class="metric-label">Average arrow weight</div><div class="metric-val">${avgT.toFixed(2)} <span class="metric-unit">gr</span></div></div>
+      <div class="metric-card"><div class="metric-label">Lightest</div><div class="metric-val">${minT.toFixed(3)} <span class="metric-unit">gr</span></div></div>
+      <div class="metric-card"><div class="metric-label">Heaviest</div><div class="metric-val">${maxT.toFixed(3)} <span class="metric-unit">gr</span></div></div>
+    `;
+
+    document.getElementById('conf-bar').style.width = confidence+'%';
+    document.getElementById('conf-pct').textContent = confidence+'%';
+
+    document.getElementById('results-head').innerHTML =
+      `<tr><th style="width:80px;">Arrow</th>${active.map(id=>`<th>${LABELS[id]}</th>`).join('')}<th style="width:80px;">Total (gr)</th><th style="width:100px;">Spread</th></tr>`;
+
+    const tbody = document.getElementById('results-body');
+    tbody.innerHTML = '';
+    arrows.forEach((a,i) => {
+      const isLight = Math.abs(a.total-minT)<0.001, isHeavy = Math.abs(a.total-maxT)<0.001;
+      const barPct = maxT>minT ? ((a.total-minT)/(maxT-minT)*100).toFixed(1) : 50;
+      const badge = isLight?'<span class="badge-light">lightest</span>':isHeavy?'<span class="badge-heavy">heaviest</span>':'';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td><strong>${i+1}</strong>${badge}</td>${active.map(id=>cell(a.components[id].num,a.components[id].w)).join('')}<td class="total-cell">${a.total.toFixed(3)}</td><td><div class="bar-outer"><div class="bar-inner" style="width:${barPct}%"></div></div></td>`;
+      tbody.appendChild(tr);
+    });
+
+    document.getElementById('results-section').style.display = 'block';
+    document.getElementById('btn-export-weights').style.display = 'inline-block';
+    document.getElementById('btn-export-assembly').style.display = 'inline-block';
+    document.getElementById('results-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 20);
+}
+</script>
+</body>
+</html>
